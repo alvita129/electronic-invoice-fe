@@ -431,6 +431,13 @@ function App() {
               Team & access
             </NavItem>
           )}
+          <NavItem
+            icon="?"
+            active={page === "guide"}
+            onClick={() => setPage("guide")}
+          >
+            Guide
+          </NavItem>
         </nav>
         <div className="sidebar-bottom">
           <div className="profile">
@@ -542,6 +549,7 @@ function App() {
             />
           )}
           {(page === "detail" || page === "acknowledgement") && <InvoiceDetail invoice={selected} acknowledgement={page === "acknowledgement"} canViewTrail={isAdmin} back={() => setPage(detailReturnPage)} done={() => { setEditor({ form: initialForm() }); setPage("invoices"); }} openTrail={async () => { setPage("invoice-trail"); try { const { data } = await api.get(`/invoices/${selected.invoiceId}/trail`); setAudit(data); } catch (e) { setError(e.response?.data?.message || "Could not load invoice trail."); } }} />}
+          {page === "guide" && <GuidePage role={user.userRole} />}
           {page === "invoice-trail" && <InvoiceTrailPage invoice={selected} audit={audit} back={() => setPage("detail")} />}
           {page === "users" && (
             <UsersPage
@@ -1287,6 +1295,108 @@ function PasswordChangeDialog({ close, onDone }) {
   }
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) close(); }}><section className="confirm-dialog password-dialog" role="dialog" aria-modal="true" aria-labelledby="password-dialog-title"><div className="eyebrow">ACCOUNT SECURITY</div><h2 id="password-dialog-title">Change password</h2><p>Enter your current password, then choose a new password with at least 8 characters.</p>{error && <div className="alert alert-error password-dialog-error" role="alert">{error}</div>}<form onSubmit={submit}><label className="password-change-field"><span>Current password <RequiredMark /></span><PasswordInput name="currentPassword" autoComplete="current-password" required /></label><label className="password-change-field"><span>New password <RequiredMark /></span><PasswordInput name="newPassword" autoComplete="new-password" minLength="8" required /></label><label className="password-change-field"><span>Confirm new password <RequiredMark /></span><PasswordInput name="confirmPassword" autoComplete="new-password" minLength="8" required /></label><div className="form-actions"><button type="button" className="button button-quiet" onClick={close} disabled={busy}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? "Saving…" : "Save password"}</button></div></form></section></div>;
+}
+const guideSteps = {
+  ADMIN: [
+    ["Set up your team", "Open Team & access and create at least one Approver · Level 1 and one Approver · Level 2 account. Invoices cannot move through approval without them."],
+    ["Create an invoice", "Click Create Invoice, enter an invoice number (letters and numbers only), the issue and due dates, then add one or more line items. The total is calculated automatically."],
+    ["Save or submit", "Save as Draft to finish later, or Submit to review a final summary and send it to Level 1 approval. Drafts can be edited, submitted, or archived from the Overview table."],
+    ["Handle returned invoices", "If an approver returns an invoice, it shows as Returned. Click Review, make the requested changes, and submit again. You will see a before-and-after comparison first."],
+    ["Track activity", "Click any invoice number to see its details and its invoice trail. Audit trail lists every login, invoice, and account action in the workspace."],
+  ],
+  APPROVER_LV1: [
+    ["Open your queue", "My approvals lists every invoice waiting for a Level 1 decision. The number in the sidebar shows how many are waiting."],
+    ["Review the invoice", "Check the invoice number, dates, amount, and each line item on the card."],
+    ["Record your decision", "Approve to send it to Level 2. Reject to stop it, or Return for revision to send it back to the admin. Rejecting or returning requires remarks."],
+  ],
+  APPROVER_LV2: [
+    ["Open your queue", "My approvals lists invoices that Level 1 has already approved and that now need your final decision."],
+    ["Review the invoice", "Check the invoice number, dates, amount, and each line item on the card."],
+    ["Record your decision", "Approve to fully approve the invoice. Reject to stop it, or Return for revision to send it back to the admin. Rejecting or returning requires remarks."],
+  ],
+};
+const guideStatuses = [
+  ["DRAFT", "Saved but not yet submitted. Only drafts can be edited freely or archived."],
+  ["SUBMITTED", "Waiting for a Level 1 approver."],
+  ["APPROVED_LV1", "Approved by Level 1 and waiting for a Level 2 approver."],
+  ["APPROVED_LV2", "Fully approved by both levels."],
+  ["RETURNED_TO_ADMIN", "Sent back by an approver with remarks. The admin can revise and resubmit it."],
+  ["REJECTED", "Rejected by an approver. The workflow ends here."],
+  ["OVERDUE", "Still in approval after its due date has passed."],
+  ["ARCHIVED", "A draft that was archived. Its record and history are kept."],
+];
+function GuidePage({ role }) {
+  const isAdmin = role === "ADMIN";
+  const steps = guideSteps[role] || [];
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">HELP</div>
+          <h1>How to use e-invoice</h1>
+          <p>
+            {isAdmin
+              ? "A quick guide for administrators: from creating invoices to tracking approvals."
+              : `A quick guide for ${role.replaceAll("_", " ").toLowerCase().replace("approver lv", "Level ")} approvers.`}
+          </p>
+        </div>
+      </div>
+      <section className="panel form-panel">
+        <div className="panel-heading guide-heading">
+          <div>
+            <h2>Approval workflow</h2>
+            <p>Every invoice passes through two approval levels.</p>
+          </div>
+        </div>
+        <ol className="guide-flow">
+          {["Admin creates", "Level 1 approves", "Level 2 approves", "Approved"].map((label, index) => (
+            <li key={label} className={index === 3 ? "done" : ""}>
+              <span>{index + 1}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
+        <p className="guide-note">
+          At either level, an approver can also reject the invoice or return it to the admin for revision.
+        </p>
+      </section>
+      <section className="panel form-panel">
+        <div className="panel-heading guide-heading">
+          <div>
+            <h2>Step by step</h2>
+            <p>What you can do with your account.</p>
+          </div>
+        </div>
+        <div className="guide-steps">
+          {steps.map(([title, detail], index) => (
+            <div className="section-title guide-step" key={title}>
+              <div className="number-badge">{String(index + 1).padStart(2, "0")}</div>
+              <div>
+                <h2>{title}</h2>
+                <p>{detail}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel form-panel">
+        <div className="panel-heading guide-heading">
+          <div>
+            <h2>Invoice statuses</h2>
+            <p>What each status label means.</p>
+          </div>
+        </div>
+        <dl className="guide-statuses">
+          {guideStatuses.map(([status, meaning]) => (
+            <div key={status}>
+              <dt><Status status={status} /></dt>
+              <dd>{meaning}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </>
+  );
 }
 function auditSummary(data) {
   const state = data.after || {};
