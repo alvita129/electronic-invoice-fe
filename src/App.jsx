@@ -100,6 +100,7 @@ function App() {
   const [editor, setEditor] = useState(null);
   const [pendingReview, setPendingReview] = useState(null);
   const [userEditor, setUserEditor] = useState(null);
+  const [userFormError, setUserFormError] = useState("");
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [decisionNotes, setDecisionNotes] = useState({});
   const [login, setLogin] = useState({ username: "", password: "" });
@@ -330,6 +331,7 @@ function App() {
   async function saveUser(event) {
     event.preventDefault();
     setBusy(true);
+    setUserFormError("");
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const payload = Object.fromEntries(form.entries());
@@ -348,7 +350,7 @@ function App() {
       await refresh();
       flash(userEditor ? "Account updated." : "User created.");
     } catch (e) {
-      setError(e.response?.data?.message || "Could not save account.");
+      setUserFormError(e.response?.data?.message || "Could not save account.");
     } finally {
       setBusy(false);
     }
@@ -557,7 +559,8 @@ function App() {
               saveUser={saveUser}
               busy={busy}
               editor={userEditor}
-              setEditor={setUserEditor}
+              setEditor={(member) => { setUserFormError(""); setUserEditor(member); }}
+              formError={userFormError}
               currentUserId={user.userId}
               removeUser={async (member) => {
                 setConfirmDialog({ title: "Delete member?", message: `Are you sure you want to delete ${member.username}?`, onConfirm: async () => {
@@ -1414,7 +1417,9 @@ function UsersPage({
   setEditor,
   currentUserId,
   isEditingOther,
+  formError,
 }) {
+  const isEditingSelf = Boolean(editor && String(editor.userId) === String(currentUserId));
   const cancelEdit = () => {
     setEditor(null);
     document.getElementById("user-form")?.reset();
@@ -1510,7 +1515,10 @@ function UsersPage({
             </label>
             <label>
               <span>Role <RequiredMark /></span>
-              <select
+              {isEditingSelf ? <>
+                <div className="read-only-value">{editor.userRole.replaceAll("_", " ")}</div>
+                <input type="hidden" name="userRole" value={editor.userRole} />
+              </> : <select
                 name="userRole"
                 required
                 defaultValue={editor?.userRole || "APPROVER_LV1"}
@@ -1518,8 +1526,9 @@ function UsersPage({
                 <option value="ADMIN">Admin</option>
                 <option value="APPROVER_LV1">Approver · Level 1</option>
                 <option value="APPROVER_LV2">Approver · Level 2</option>
-              </select>
+              </select>}
             </label>
+            {formError && <div className="alert alert-error" role="alert">{formError}</div>}
             <button
               className="button button-primary button-wide"
               disabled={busy}
